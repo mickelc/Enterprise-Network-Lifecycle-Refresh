@@ -1,0 +1,8 @@
+Port      Name               Status       Vlan       Duplex  Speed Type
+Et0/1     UPLINK-DSW-01-Et0/ connected    trunk      auto    auto  unknown
+Et0/2     UPLINK-DSW-02-Et0/ connected    trunk      auto    auto  unknown
+Et0/3     PC-CORP            connected    20         auto    auto  unknown
+Et1/0     UNUSED-VLAN999-SHU disabled     999        auto    auto  unknown
+Et1/1     UNUSED-VLAN999-SHU disabled     999        auto    auto  unknown
+Et1/2     UNUSED-VLAN999-SHU disabled     999        auto    auto  unknown
+Et1/3     UNUSED-VLAN999-SHU disabled     999        auto    auto  unknown

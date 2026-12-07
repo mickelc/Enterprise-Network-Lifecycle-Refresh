@@ -1,0 +1,44 @@
+---
+# =====================================================================
+# Company-wide network standards: apply to EVERY switch in the refresh
+# Single source of truth: provision.yml builds from it and
+# netmiko/get_interfaces.py checks the switches against it.
+# =====================================================================
+
+# ---- Approved software (Phase 2: verify software versions) -----------
+# Leave the list empty to only REPORT versions. Add the versions you have
+# approved (e.g. the one 'show version' reports on your IOL-L2 image)
+# to make verify.yml FAIL on anything else.
+approved_software_versions: []
+
+# ---- VLAN plan (Section 3 of the project brief) ----------------------
+vlans:
+  - { vlan_id: 10,  name: CORPORATE,  subnet: 192.168.10.0/24 }
+  - { vlan_id: 20,  name: FINANCE,    subnet: 192.168.20.0/24 }
+  - { vlan_id: 30,  name: GUEST,      subnet: 192.168.30.0/24 }
+  - { vlan_id: 99,  name: MANAGEMENT, subnet: 192.168.99.0/24 }
+  - { vlan_id: 999, name: BLACKHOLE,  subnet: null }   # no SVI, no gateway
+
+blackhole_vlan: 999          # unused ports are parked here and shut down
+trunk_native_vlan: 999       # native VLAN on every trunk = unused VLAN (anti VLAN-hopping)
+
+# IOL-L2 refuses 'switchport mode trunk' until the encapsulation is set, so
+# provision.yml sets 'switchport trunk encapsulation dot1q' on trunks first.
+trunk_encapsulation: dot1q
+
+# ---- Spanning tree ---------------------------------------------------
+stp_mode: rapid-pvst
+stp_vlans: "10,20,30,99,999"
+
+# ---- Global baseline lines pushed to every switch --------------------
+# NOTE: 'vtp mode transparent' keeps VLANs in the running-config, so they
+# appear in backups and in the Netmiko config check.
+global_baseline:
+  - vtp mode transparent
+  - spanning-tree mode rapid-pvst
+  - spanning-tree extend system-id
+  - service timestamps log datetime msec
+  - service timestamps debug datetime msec
+  - no ip domain lookup
+  - errdisable recovery cause bpduguard
+  - errdisable recovery interval 300

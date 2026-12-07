@@ -1,0 +1,110 @@
+---
+# =====================================================================
+# Verification (Phase 2, 3 and 6)
+#   ansible-playbook playbooks/verify.yml
+#   ansible-playbook playbooks/verify.yml --tags version
+# Produces:
+#   reports/verify/<HOST>.txt            operational show-command evidence
+#   reports/persistence/<HOST>.json      startup vs running comparison (handoff evidence)
+#   reports/software_versions.csv        Phase 2 software inventory
+# =====================================================================
+
+- name: "Verify switches"
+  hosts: switches
+  gather_facts: false
+  vars:
+    report_root: "{{ playbook_dir }}/../../reports"
+    verify_commands: >-
+      {{ ['show vlan brief',
+          'show interfaces trunk',
+          'show interfaces status',
+          'show spanning-tree root',
+          'show spanning-tree summary']
+         + (['show etherchannel summary',
+             'show lacp neighbor',
+             'show standby brief',
+             'show ip interface brief | include Vlan',
+             'show ip access-lists ' ~ guest_acl.name] if device_role == 'distribution' else []) }}
+
+  tasks:
+    - name: "Prepare report folders"
+      ansible.builtin.file:
+        path: "{{ report_root }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [verify, persistence]
+      delegate_to: localhost
+      run_once: true
+      tags: [always]
+
+    # ---------------- Phase 2: software versions ----------------------
+    - name: "Gather device facts"
+      cisco.ios.ios_facts:
+        gather_subset: [min]
+      tags: [version]
+
+    - name: "Record software version"
+      ansible.builtin.lineinfile:
+        path: "{{ report_root }}/software_versions.csv"
+        create: true
+        mode: "0644"
+        insertbefore: BOF
+        line: "{{ inventory_hostname }},{{ ansible_net_model | default('n/a') }},{{ ansible_net_version }},{{ ansible_net_serialnum | default('n/a') }}"
+        regexp: "^{{ inventory_hostname }},"
+      delegate_to: localhost
+      throttle: 1
+      tags: [version]
+
+    - name: "Check version against approved list"
+      ansible.builtin.assert:
+        that: ansible_net_version in approved_software_versions
+        fail_msg: "{{ inventory_hostname }} runs {{ ansible_net_version }}, not in {{ approved_software_versions }}"
+        success_msg: "{{ inventory_hostname }} runs approved version {{ ansible_net_version }}"
+      when: approved_software_versions | length > 0
+      tags: [version]
+
+    # ---------------- Operational evidence ----------------------------
+    - name: "Collect operational state"
+      cisco.ios.ios_command:
+        commands: "{{ verify_commands }}"
+      register: show_out
+      tags: [operational]
+
+    - name: "Write operational evidence to reports/verify/{{ inventory_hostname }}.txt"
+      ansible.builtin.copy:
+        dest: "{{ report_root }}/verify/{{ inventory_hostname }}.txt"
+        mode: "0644"
+        content: |
+          {% for cmd in verify_commands %}
+          ==================== {{ inventory_hostname }}# {{ cmd }} ====================
+          {{ show_out.stdout[loop.index0] }}
+
+          {% endfor %}
+      delegate_to: localhost
+      tags: [operational]
+
+    # ---------------- Configuration persistence -----------------------
+    - name: "Compare startup-config with running-config"
+      cisco.ios.ios_command:
+        commands:
+          - show archive config differences nvram:startup-config system:running-config
+      register: diff_out
+      tags: [persistence]
+
+    - name: "Record persistence result for the compliance report"
+      ansible.builtin.copy:
+        dest: "{{ report_root }}/persistence/{{ inventory_hostname }}.json"
+        mode: "0644"
+        content: "{{ {'device': inventory_hostname,
+                      'persisted': ('No changes were found' in diff_out.stdout[0]),
+                      'checked_at': lookup('ansible.builtin.pipe', 'date -Iseconds'),
+                      'detail': diff_out.stdout[0] | truncate(500)} | to_nice_json }}"
+      delegate_to: localhost
+      tags: [persistence]
+
+    - name: "Persistence status"
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: startup-config
+          {{ 'MATCHES' if 'No changes were found' in diff_out.stdout[0] else 'DIFFERS FROM' }} running-config
+      tags: [persistence]

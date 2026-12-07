@@ -1,0 +1,19 @@
+---
+# DSW-02 - Secondary distribution
+mgmt_ip: 192.168.99.12
+stp_priority: 28672        # root secondary
+hsrp_priority: 90          # standby gateway (non-default value keeps ios_config idempotent)
+hsrp_preempt: true
+svi_host_octet: 3
+
+# Port-channel members (Ethernet0/1-0/2) are defined in group_vars/distribution.yml
+trunk_ports:
+  - { name: Ethernet0/3, description: DOWNLINK-ASW-01-Et0/2, allowed_vlans: "10,99" }
+  - { name: Ethernet1/0, description: DOWNLINK-ASW-02-Et0/2, allowed_vlans: "20,99" }
+  - { name: Ethernet1/1, description: DOWNLINK-ASW-03-Et0/2, allowed_vlans: "30,99" }
+
+access_ports: []
+
+unused_ports:
+  - Ethernet1/2
+  - Ethernet1/3

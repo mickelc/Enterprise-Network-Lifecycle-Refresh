@@ -1,0 +1,39 @@
+---
+# =====================================================================
+# Distribution layer standards (DSW-01 / DSW-02)
+# Per-switch values (STP priority, HSRP priority, SVI host octet) live in
+# host_vars/DSW-0X.yml.
+# =====================================================================
+
+device_role: distribution
+
+# SVIs + HSRP. The virtual IP is .1 in every subnet; each DSW adds its own
+# host octet from host_vars (svi_host_octet). VLAN 999 never gets an SVI.
+hsrp_version: 2
+svis:
+  - { vlan: 10, network: 192.168.10, mask: 255.255.255.0, prefix: 24, description: CORPORATE-GATEWAY }
+  - { vlan: 20, network: 192.168.20, mask: 255.255.255.0, prefix: 24, description: FINANCE-GATEWAY }
+  - { vlan: 30, network: 192.168.30, mask: 255.255.255.0, prefix: 24, description: GUEST-GATEWAY }
+  - { vlan: 99, network: 192.168.99, mask: 255.255.255.0, prefix: 24, description: MANAGEMENT-GATEWAY }
+hsrp_vip_octet: 1
+
+# Guest isolation: Guest may reach its own gateway and the outside world,
+# but not CORPORATE, FINANCE or MANAGEMENT.
+guest_acl:
+  name: GUEST-RESTRICT
+  interface: Vlan30
+  direction: in
+  aces:
+    - { sequence: 10, grant: deny,   source: 192.168.30.0, source_wc: 0.0.0.255, destination: 192.168.10.0, destination_wc: 0.0.0.255 }
+    - { sequence: 20, grant: deny,   source: 192.168.30.0, source_wc: 0.0.0.255, destination: 192.168.20.0, destination_wc: 0.0.0.255 }
+    - { sequence: 30, grant: deny,   source: 192.168.30.0, source_wc: 0.0.0.255, destination: 192.168.99.0, destination_wc: 0.0.0.255 }
+    - { sequence: 40, grant: permit, source: any,          source_wc: null,      destination: any,          destination_wc: null }
+
+# LACP EtherChannel between the two distribution switches
+port_channel:
+  id: 1
+  description: DIST-INTERCONNECT-LACP
+  allowed_vlans: "10,20,30,99"
+  members:
+    - Ethernet0/1
+    - Ethernet0/2

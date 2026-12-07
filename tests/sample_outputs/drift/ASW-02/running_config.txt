@@ -1,0 +1,76 @@
+hostname ASW-02
+!
+vtp mode transparent
+!
+vlan 10
+ name CORPORATE
+!
+vlan 20
+ name FINANCE
+!
+vlan 30
+ name GUEST
+!
+vlan 99
+ name MANAGEMENT
+!
+vlan 999
+ name BLACKHOLE
+!
+spanning-tree mode rapid-pvst
+spanning-tree extend system-id
+!
+interface Ethernet0/0
+ description OOB-MGMT
+ no switchport
+ vrf forwarding MGMT
+ ip address 192.168.99.22 255.255.255.0
+!
+interface Ethernet0/1
+ description UPLINK-DSW-01-Et1/0
+ switchport trunk allowed vlan 99
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 999
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface Ethernet0/2
+ description UPLINK-DSW-02-Et1/0
+ switchport trunk allowed vlan 20,99
+ switchport trunk encapsulation dot1q
+ switchport trunk native vlan 999
+ switchport mode trunk
+ switchport nonegotiate
+!
+interface Ethernet0/3
+ description PC-FIN
+ switchport access vlan 20
+ switchport mode access
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+!
+interface Ethernet1/0
+ description UNUSED-VLAN999-SHUTDOWN
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface Ethernet1/1
+ description UNUSED-VLAN999-SHUTDOWN
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface Ethernet1/2
+ description UNUSED-VLAN999-SHUTDOWN
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+interface Ethernet1/3
+ description UNUSED-VLAN999-SHUTDOWN
+ switchport access vlan 999
+ switchport mode access
+ shutdown
+!
+end

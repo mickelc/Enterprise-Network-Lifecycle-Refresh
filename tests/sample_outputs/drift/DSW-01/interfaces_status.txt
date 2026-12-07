@@ -1,0 +1,8 @@
+Port      Name               Status       Vlan       Duplex  Speed Type
+Et0/3     DOWNLINK-ASW-01-Et connected    trunk      auto    auto  unknown
+Et1/0     DOWNLINK-ASW-02-Et connected    trunk      auto    auto  unknown
+Et1/1     DOWNLINK-ASW-03-Et connected    trunk      auto    auto  unknown
+Et0/1     PO1-MEMBER         connected    trunk      auto    auto  unknown
+Et0/2     PO1-MEMBER         connected    trunk      auto    auto  unknown
+Et1/2     UNUSED-VLAN999-SHU disabled     999        auto    auto  unknown
+Et1/3     UNUSED-VLAN999-SHU disabled     999        auto    auto  unknown

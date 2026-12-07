@@ -1,0 +1,6 @@
+Flags:  D - down        P - bundled in port-channel
+
+Number of channel-groups in use: 1
+Group  Port-channel  Protocol    Ports
+------+-------------+-----------+------
+1      Po1(SU)       LACP        Et0/1(P) Et0/2(P)

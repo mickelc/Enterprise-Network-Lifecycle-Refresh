@@ -1,0 +1,111 @@
+{#- =====================================================================
+    Device model: renders every resource-module 'config' list for ONE
+    switch from group_vars + host_vars. provision.yml loads it with
+      lookup('template', ...) | from_yaml
+    so each module receives real lists/dicts, not strings.
+    ===================================================================== -#}
+{%- set is_dist = (device_role | default('access')) == 'distribution' -%}
+{%- set pc_members = port_channel.members if (is_dist and port_channel is defined) else [] -%}
+{%- set peer = 'DSW-02' if inventory_hostname == 'DSW-01' else 'DSW-01' -%}
+vlans:
+{%- for v in vlans %}
+  - vlan_id: {{ v.vlan_id }}
+    name: {{ v.name }}
+{%- endfor %}
+
+interfaces:
+{%- for p in access_ports | default([]) %}
+  - { name: {{ p.name }}, description: "{{ p.description }}", enabled: true }
+{%- endfor %}
+{%- for p in trunk_ports | default([]) %}
+  - { name: {{ p.name }}, description: "{{ p.description }}", enabled: true }
+{%- endfor %}
+{%- for m in pc_members %}
+  - { name: {{ m }}, description: "PO{{ port_channel.id }}-MEMBER-TO-{{ peer }}", enabled: true }
+{%- endfor %}
+{%- for u in unused_ports | default([]) %}
+  - { name: {{ u }}, description: "UNUSED-VLAN{{ blackhole_vlan }}-SHUTDOWN", enabled: false }
+{%- endfor %}
+
+l2_interfaces:
+{%- for p in access_ports | default([]) %}
+  - { name: {{ p.name }}, mode: access, access: { vlan: {{ p.vlan }} } }
+{%- endfor %}
+{%- for p in (trunk_ports | default([])) + pc_members %}
+{%- set allowed = p.allowed_vlans if p is mapping else port_channel.allowed_vlans %}
+{%- set ifname = p.name if p is mapping else p %}
+  - name: {{ ifname }}
+    mode: trunk
+    trunk:
+      native_vlan: {{ trunk_native_vlan }}
+      allowed_vlans: [{% for v in allowed.split(',') %}"{{ v }}"{{ ", " if not loop.last }}{% endfor %}]
+{%- if trunk_encapsulation %}
+      encapsulation: {{ trunk_encapsulation }}
+{%- endif %}
+{%- endfor %}
+{%- for u in unused_ports | default([]) %}
+  - { name: {{ u }}, mode: access, access: { vlan: {{ blackhole_vlan }} } }
+{%- endfor %}
+{%- if is_dist %}
+
+lag:
+  - name: Port-channel{{ port_channel.id }}
+    members:
+{%- for m in pc_members %}
+      - { member: {{ m }}, mode: active }
+{%- endfor %}
+
+portchannel_interfaces:
+  - { name: Port-channel{{ port_channel.id }}, description: "{{ port_channel.description }}", enabled: true }
+
+portchannel_l2:
+  - name: Port-channel{{ port_channel.id }}
+    mode: trunk
+    trunk:
+      native_vlan: {{ trunk_native_vlan }}
+      allowed_vlans: [{% for v in port_channel.allowed_vlans.split(',') %}"{{ v }}"{{ ", " if not loop.last }}{% endfor %}]
+{%- if trunk_encapsulation %}
+      encapsulation: {{ trunk_encapsulation }}
+{%- endif %}
+
+svi_interfaces:
+{%- for s in svis %}
+  - { name: Vlan{{ s.vlan }}, description: "{{ s.description }}", enabled: true }
+{%- endfor %}
+
+svi_l3:
+{%- for s in svis %}
+  - name: Vlan{{ s.vlan }}
+    ipv4:
+      - address: {{ s.network }}.{{ svi_host_octet }}/{{ s.prefix }}
+{%- endfor %}
+
+guest_acl:
+  - afi: ipv4
+    acls:
+      - name: {{ guest_acl.name }}
+        acl_type: extended
+        aces:
+{%- for a in guest_acl.aces %}
+          - sequence: {{ a.sequence }}
+            grant: {{ a.grant }}
+            protocol: ip
+{%- if a.source == 'any' %}
+            source: { any: true }
+{%- else %}
+            source: { address: {{ a.source }}, wildcard_bits: {{ a.source_wc }} }
+{%- endif %}
+{%- if a.destination == 'any' %}
+            destination: { any: true }
+{%- else %}
+            destination: { address: {{ a.destination }}, wildcard_bits: {{ a.destination_wc }} }
+{%- endif %}
+{%- endfor %}
+
+guest_acl_interfaces:
+  - name: {{ guest_acl.interface }}
+    access_groups:
+      - afi: ipv4
+        acls:
+          - { name: {{ guest_acl.name }}, direction: {{ guest_acl.direction }} }
+{%- endif %}

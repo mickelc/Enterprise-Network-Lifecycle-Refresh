@@ -1,0 +1,16 @@
+---
+# ASW-02 - Finance access
+mgmt_ip: 192.168.99.22
+
+trunk_ports:
+  - { name: Ethernet0/1, description: UPLINK-DSW-01-Et1/0, allowed_vlans: "20,99" }
+  - { name: Ethernet0/2, description: UPLINK-DSW-02-Et1/0, allowed_vlans: "20,99" }
+
+access_ports:
+  - { name: Ethernet0/3, description: PC-FIN, vlan: 20 }
+
+unused_ports:
+  - Ethernet1/0
+  - Ethernet1/1
+  - Ethernet1/2
+  - Ethernet1/3

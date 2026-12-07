@@ -1,0 +1,666 @@
+lab:
+  title: Enterprise Network Lifecycle Refresh
+  description: Staging five replacement switches (IOL-L2) with Ansible provisioning and Netmiko verification.
+  notes: 'Out-of-band management: every switch Ethernet0/0 (VRF MGMT) + AUTOMATION ens3 on MGMT-SW, 192.168.99.0/24. Data
+    plane: LACP Po1 between DSWs, dual uplinks from each ASW. Switch login admin/Cisco123!; Ubuntu and Alpine login cisco/cisco.
+    IOL-L2 nodes are lightweight containers; the whole lab fits in about 6 GB of RAM.'
+  version: 0.2.2
+nodes:
+- id: n0
+  label: DSW-01
+  node_definition: ioll2-xe
+  x: -240
+  y: -60
+  configuration: |
+    ! ===== DSW-01 day-0 bootstrap (Phase 2) =====
+    hostname DSW-01
+    no ip domain lookup
+    ip domain name lab.local
+    service timestamps log datetime msec
+    service timestamps debug datetime msec
+    service password-encryption
+    !
+    username admin privilege 15 secret Cisco123!
+    enable secret Cisco123!
+    aaa new-model
+    aaa authentication login default local
+    aaa authorization exec default local
+    !
+    ! ---- Out-of-band management: Ethernet0/0 as a routed port in VRF MGMT ----
+    vrf definition MGMT
+     address-family ipv4
+     exit-address-family
+    interface Ethernet0/0
+     description OOB-MGMT-TO-AUTOMATION-SERVER
+     no switchport
+     vrf forwarding MGMT
+     ip address 192.168.99.11 255.255.255.0
+     no shutdown
+    !
+    ! ---- SSH for Ansible ----
+    crypto key generate rsa modulus 2048
+    ip ssh version 2
+    ip ssh time-out 60
+    line con 0
+     logging synchronous
+     exec-timeout 0 0
+    line vty 0 15
+     transport input ssh
+     exec-timeout 30 0
+    !
+    no ip http server
+    no ip http secure-server
+    end
+  tags: []
+  interfaces:
+  - id: i0
+    label: Ethernet0/0
+    slot: 0
+    type: physical
+  - id: i1
+    label: Ethernet0/1
+    slot: 1
+    type: physical
+  - id: i2
+    label: Ethernet0/2
+    slot: 2
+    type: physical
+  - id: i3
+    label: Ethernet0/3
+    slot: 3
+    type: physical
+  - id: i4
+    label: Ethernet1/0
+    slot: 4
+    type: physical
+  - id: i5
+    label: Ethernet1/1
+    slot: 5
+    type: physical
+  - id: i6
+    label: Ethernet1/2
+    slot: 6
+    type: physical
+  - id: i7
+    label: Ethernet1/3
+    slot: 7
+    type: physical
+- id: n1
+  label: DSW-02
+  node_definition: ioll2-xe
+  x: 240
+  y: -60
+  configuration: |
+    ! ===== DSW-02 day-0 bootstrap (Phase 2) =====
+    hostname DSW-02
+    no ip domain lookup
+    ip domain name lab.local
+    service timestamps log datetime msec
+    service timestamps debug datetime msec
+    service password-encryption
+    !
+    username admin privilege 15 secret Cisco123!
+    enable secret Cisco123!
+    aaa new-model
+    aaa authentication login default local
+    aaa authorization exec default local
+    !
+    ! ---- Out-of-band management: Ethernet0/0 as a routed port in VRF MGMT ----
+    vrf definition MGMT
+     address-family ipv4
+     exit-address-family
+    interface Ethernet0/0
+     description OOB-MGMT-TO-AUTOMATION-SERVER
+     no switchport
+     vrf forwarding MGMT
+     ip address 192.168.99.12 255.255.255.0
+     no shutdown
+    !
+    ! ---- SSH for Ansible ----
+    crypto key generate rsa modulus 2048
+    ip ssh version 2
+    ip ssh time-out 60
+    line con 0
+     logging synchronous
+     exec-timeout 0 0
+    line vty 0 15
+     transport input ssh
+     exec-timeout 30 0
+    !
+    no ip http server
+    no ip http secure-server
+    end
+  tags: []
+  interfaces:
+  - id: i0
+    label: Ethernet0/0
+    slot: 0
+    type: physical
+  - id: i1
+    label: Ethernet0/1
+    slot: 1
+    type: physical
+  - id: i2
+    label: Ethernet0/2
+    slot: 2
+    type: physical
+  - id: i3
+    label: Ethernet0/3
+    slot: 3
+    type: physical
+  - id: i4
+    label: Ethernet1/0
+    slot: 4
+    type: physical
+  - id: i5
+    label: Ethernet1/1
+    slot: 5
+    type: physical
+  - id: i6
+    label: Ethernet1/2
+    slot: 6
+    type: physical
+  - id: i7
+    label: Ethernet1/3
+    slot: 7
+    type: physical
+- id: n2
+  label: ASW-01
+  node_definition: ioll2-xe
+  x: -400
+  y: 200
+  configuration: |
+    ! ===== ASW-01 day-0 bootstrap (Phase 2) =====
+    hostname ASW-01
+    no ip domain lookup
+    ip domain name lab.local
+    service timestamps log datetime msec
+    service timestamps debug datetime msec
+    service password-encryption
+    !
+    username admin privilege 15 secret Cisco123!
+    enable secret Cisco123!
+    aaa new-model
+    aaa authentication login default local
+    aaa authorization exec default local
+    !
+    ! ---- Out-of-band management: Ethernet0/0 as a routed port in VRF MGMT ----
+    vrf definition MGMT
+     address-family ipv4
+     exit-address-family
+    interface Ethernet0/0
+     description OOB-MGMT-TO-AUTOMATION-SERVER
+     no switchport
+     vrf forwarding MGMT
+     ip address 192.168.99.21 255.255.255.0
+     no shutdown
+    !
+    ! ---- SSH for Ansible ----
+    crypto key generate rsa modulus 2048
+    ip ssh version 2
+    ip ssh time-out 60
+    line con 0
+     logging synchronous
+     exec-timeout 0 0
+    line vty 0 15
+     transport input ssh
+     exec-timeout 30 0
+    !
+    no ip http server
+    no ip http secure-server
+    end
+  tags: []
+  interfaces:
+  - id: i0
+    label: Ethernet0/0
+    slot: 0
+    type: physical
+  - id: i1
+    label: Ethernet0/1
+    slot: 1
+    type: physical
+  - id: i2
+    label: Ethernet0/2
+    slot: 2
+    type: physical
+  - id: i3
+    label: Ethernet0/3
+    slot: 3
+    type: physical
+  - id: i4
+    label: Ethernet1/0
+    slot: 4
+    type: physical
+  - id: i5
+    label: Ethernet1/1
+    slot: 5
+    type: physical
+  - id: i6
+    label: Ethernet1/2
+    slot: 6
+    type: physical
+  - id: i7
+    label: Ethernet1/3
+    slot: 7
+    type: physical
+- id: n3
+  label: ASW-02
+  node_definition: ioll2-xe
+  x: 0
+  y: 200
+  configuration: |
+    ! ===== ASW-02 day-0 bootstrap (Phase 2) =====
+    hostname ASW-02
+    no ip domain lookup
+    ip domain name lab.local
+    service timestamps log datetime msec
+    service timestamps debug datetime msec
+    service password-encryption
+    !
+    username admin privilege 15 secret Cisco123!
+    enable secret Cisco123!
+    aaa new-model
+    aaa authentication login default local
+    aaa authorization exec default local
+    !
+    ! ---- Out-of-band management: Ethernet0/0 as a routed port in VRF MGMT ----
+    vrf definition MGMT
+     address-family ipv4
+     exit-address-family
+    interface Ethernet0/0
+     description OOB-MGMT-TO-AUTOMATION-SERVER
+     no switchport
+     vrf forwarding MGMT
+     ip address 192.168.99.22 255.255.255.0
+     no shutdown
+    !
+    ! ---- SSH for Ansible ----
+    crypto key generate rsa modulus 2048
+    ip ssh version 2
+    ip ssh time-out 60
+    line con 0
+     logging synchronous
+     exec-timeout 0 0
+    line vty 0 15
+     transport input ssh
+     exec-timeout 30 0
+    !
+    no ip http server
+    no ip http secure-server
+    end
+  tags: []
+  interfaces:
+  - id: i0
+    label: Ethernet0/0
+    slot: 0
+    type: physical
+  - id: i1
+    label: Ethernet0/1
+    slot: 1
+    type: physical
+  - id: i2
+    label: Ethernet0/2
+    slot: 2
+    type: physical
+  - id: i3
+    label: Ethernet0/3
+    slot: 3
+    type: physical
+  - id: i4
+    label: Ethernet1/0
+    slot: 4
+    type: physical
+  - id: i5
+    label: Ethernet1/1
+    slot: 5
+    type: physical
+  - id: i6
+    label: Ethernet1/2
+    slot: 6
+    type: physical
+  - id: i7
+    label: Ethernet1/3
+    slot: 7
+    type: physical
+- id: n4
+  label: ASW-03
+  node_definition: ioll2-xe
+  x: 400
+  y: 200
+  configuration: |
+    ! ===== ASW-03 day-0 bootstrap (Phase 2) =====
+    hostname ASW-03
+    no ip domain lookup
+    ip domain name lab.local
+    service timestamps log datetime msec
+    service timestamps debug datetime msec
+    service password-encryption
+    !
+    username admin privilege 15 secret Cisco123!
+    enable secret Cisco123!
+    aaa new-model
+    aaa authentication login default local
+    aaa authorization exec default local
+    !
+    ! ---- Out-of-band management: Ethernet0/0 as a routed port in VRF MGMT ----
+    vrf definition MGMT
+     address-family ipv4
+     exit-address-family
+    interface Ethernet0/0
+     description OOB-MGMT-TO-AUTOMATION-SERVER
+     no switchport
+     vrf forwarding MGMT
+     ip address 192.168.99.23 255.255.255.0
+     no shutdown
+    !
+    ! ---- SSH for Ansible ----
+    crypto key generate rsa modulus 2048
+    ip ssh version 2
+    ip ssh time-out 60
+    line con 0
+     logging synchronous
+     exec-timeout 0 0
+    line vty 0 15
+     transport input ssh
+     exec-timeout 30 0
+    !
+    no ip http server
+    no ip http secure-server
+    end
+  tags: []
+  interfaces:
+  - id: i0
+    label: Ethernet0/0
+    slot: 0
+    type: physical
+  - id: i1
+    label: Ethernet0/1
+    slot: 1
+    type: physical
+  - id: i2
+    label: Ethernet0/2
+    slot: 2
+    type: physical
+  - id: i3
+    label: Ethernet0/3
+    slot: 3
+    type: physical
+  - id: i4
+    label: Ethernet1/0
+    slot: 4
+    type: physical
+  - id: i5
+    label: Ethernet1/1
+    slot: 5
+    type: physical
+  - id: i6
+    label: Ethernet1/2
+    slot: 6
+    type: physical
+  - id: i7
+    label: Ethernet1/3
+    slot: 7
+    type: physical
+- id: n5
+  label: PC-CORP
+  node_definition: alpine
+  x: -400
+  y: 380
+  configuration: |
+    # sourced at boot by the CML Alpine node
+    hostname PC-CORP
+    USERNAME=cisco
+    PASSWORD=cisco
+    # VLAN 10 test host - gateway is the HSRP virtual IP
+    ip link set dev eth0 up
+    ip address add 192.168.10.10/24 dev eth0
+    ip route add default via 192.168.10.1
+  tags: []
+  interfaces:
+  - id: i0
+    label: eth0
+    slot: 0
+    type: physical
+- id: n6
+  label: PC-FIN
+  node_definition: alpine
+  x: 0
+  y: 380
+  configuration: |
+    # sourced at boot by the CML Alpine node
+    hostname PC-FIN
+    USERNAME=cisco
+    PASSWORD=cisco
+    # VLAN 20 test host - gateway is the HSRP virtual IP
+    ip link set dev eth0 up
+    ip address add 192.168.20.10/24 dev eth0
+    ip route add default via 192.168.20.1
+  tags: []
+  interfaces:
+  - id: i0
+    label: eth0
+    slot: 0
+    type: physical
+- id: n7
+  label: PC-GUEST
+  node_definition: alpine
+  x: 400
+  y: 380
+  configuration: |
+    # sourced at boot by the CML Alpine node
+    hostname PC-GUEST
+    USERNAME=cisco
+    PASSWORD=cisco
+    # VLAN 30 test host - gateway is the HSRP virtual IP
+    ip link set dev eth0 up
+    ip address add 192.168.30.10/24 dev eth0
+    ip route add default via 192.168.30.1
+  tags: []
+  interfaces:
+  - id: i0
+    label: eth0
+    slot: 0
+    type: physical
+- id: n8
+  label: MGMT-SW
+  node_definition: unmanaged_switch
+  x: 0
+  y: -300
+  configuration: ''
+  tags: []
+  interfaces:
+  - id: i0
+    label: port0
+    slot: 0
+    type: physical
+  - id: i1
+    label: port1
+    slot: 1
+    type: physical
+  - id: i2
+    label: port2
+    slot: 2
+    type: physical
+  - id: i3
+    label: port3
+    slot: 3
+    type: physical
+  - id: i4
+    label: port4
+    slot: 4
+    type: physical
+  - id: i5
+    label: port5
+    slot: 5
+    type: physical
+  - id: i6
+    label: port6
+    slot: 6
+    type: physical
+  - id: i7
+    label: port7
+    slot: 7
+    type: physical
+- id: n9
+  label: AUTOMATION
+  node_definition: ubuntu
+  x: -320
+  y: -300
+  configuration: |
+    #cloud-config
+    hostname: automation
+    manage_etc_hosts: true
+    system_info:
+      default_user:
+        name: cisco
+    password: cisco
+    chpasswd: { expire: false }
+    ssh_pwauth: true
+    write_files:
+      - path: /etc/netplan/60-lab.yaml
+        permissions: '0600'
+        content: |
+          network:
+            version: 2
+            ethernets:
+              ens2:
+                dhcp4: true          # internet via the External Connector (NAT)
+              ens3:
+                dhcp4: false
+                addresses: [192.168.99.100/24]   # OOB management network
+    packages: [git, jq, curl, python3-venv, python3-pip, sshpass, tree]
+    package_update: true
+    runcmd:
+      - netplan apply
+  tags: []
+  interfaces:
+  - id: i0
+    label: ens2
+    slot: 0
+    type: physical
+  - id: i1
+    label: ens3
+    slot: 1
+    type: physical
+- id: n10
+  label: INTERNET
+  node_definition: external_connector
+  x: -560
+  y: -300
+  configuration: NAT
+  tags: []
+  interfaces:
+  - id: i0
+    label: port
+    slot: 0
+    type: physical
+links:
+- id: l0
+  n1: n0
+  i1: i1
+  n2: n1
+  i2: i1
+  label: DSW-01:Ethernet0/1 <-> DSW-02:Ethernet0/1
+- id: l1
+  n1: n0
+  i1: i2
+  n2: n1
+  i2: i2
+  label: DSW-01:Ethernet0/2 <-> DSW-02:Ethernet0/2
+- id: l2
+  n1: n0
+  i1: i3
+  n2: n2
+  i2: i1
+  label: DSW-01:Ethernet0/3 <-> ASW-01:Ethernet0/1
+- id: l3
+  n1: n0
+  i1: i4
+  n2: n3
+  i2: i1
+  label: DSW-01:Ethernet1/0 <-> ASW-02:Ethernet0/1
+- id: l4
+  n1: n0
+  i1: i5
+  n2: n4
+  i2: i1
+  label: DSW-01:Ethernet1/1 <-> ASW-03:Ethernet0/1
+- id: l5
+  n1: n1
+  i1: i3
+  n2: n2
+  i2: i2
+  label: DSW-02:Ethernet0/3 <-> ASW-01:Ethernet0/2
+- id: l6
+  n1: n1
+  i1: i4
+  n2: n3
+  i2: i2
+  label: DSW-02:Ethernet1/0 <-> ASW-02:Ethernet0/2
+- id: l7
+  n1: n1
+  i1: i5
+  n2: n4
+  i2: i2
+  label: DSW-02:Ethernet1/1 <-> ASW-03:Ethernet0/2
+- id: l8
+  n1: n2
+  i1: i3
+  n2: n5
+  i2: i0
+  label: ASW-01:Ethernet0/3 <-> PC-CORP:eth0
+- id: l9
+  n1: n3
+  i1: i3
+  n2: n6
+  i2: i0
+  label: ASW-02:Ethernet0/3 <-> PC-FIN:eth0
+- id: l10
+  n1: n4
+  i1: i3
+  n2: n7
+  i2: i0
+  label: ASW-03:Ethernet0/3 <-> PC-GUEST:eth0
+- id: l11
+  n1: n0
+  i1: i0
+  n2: n8
+  i2: i0
+  label: DSW-01:Ethernet0/0 <-> MGMT-SW:port0
+- id: l12
+  n1: n1
+  i1: i0
+  n2: n8
+  i2: i1
+  label: DSW-02:Ethernet0/0 <-> MGMT-SW:port1
+- id: l13
+  n1: n2
+  i1: i0
+  n2: n8
+  i2: i2
+  label: ASW-01:Ethernet0/0 <-> MGMT-SW:port2
+- id: l14
+  n1: n3
+  i1: i0
+  n2: n8
+  i2: i3
+  label: ASW-02:Ethernet0/0 <-> MGMT-SW:port3
+- id: l15
+  n1: n4
+  i1: i0
+  n2: n8
+  i2: i4
+  label: ASW-03:Ethernet0/0 <-> MGMT-SW:port4
+- id: l16
+  n1: n9
+  i1: i1
+  n2: n8
+  i2: i5
+  label: AUTOMATION:ens3 <-> MGMT-SW:port5
+- id: l17
+  n1: n9
+  i1: i0
+  n2: n10
+  i2: i0
+  label: AUTOMATION:ens2 <-> INTERNET:port
+annotations: []

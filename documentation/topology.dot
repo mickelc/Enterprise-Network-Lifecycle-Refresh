@@ -1,0 +1,41 @@
+graph lifecycle {
+  graph [rankdir=TB, splines=true, nodesep=0.7, ranksep=0.9, fontname="Helvetica", label="Enterprise Network Lifecycle Refresh - staging topology (Cisco CML)", labelloc=t, fontsize=18, pad=0.4];
+  node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#2f5597"];
+  edge  [fontname="Helvetica", fontsize=9, color="#404040"];
+
+  subgraph cluster_mgmt {
+    label="Out-of-band management 192.168.99.0/24 (MGMT VRF, Et0/0)"; style="dashed"; color="#7f7f7f"; fontsize=11;
+    INTERNET   [label="External Connector\n(NAT)", fillcolor="#f2f2f2", color="#7f7f7f"];
+    AUTOMATION [label="AUTOMATION (Ubuntu)\nAnsible | Netmiko (Python)\nens3 192.168.99.100", fillcolor="#fff2cc", color="#bf9000"];
+    MGMTSW     [label="MGMT-SW (unmanaged)\nEt0/0 of all 5 switches\n.11 .12 .21 .22 .23", fillcolor="#f2f2f2", color="#7f7f7f"];
+    INTERNET -- AUTOMATION [label="ens2"];
+    AUTOMATION -- MGMTSW [label="ens3"];
+  }
+  MGMTSW -- DSW1 [style=dotted, color="#7f7f7f"]; MGMTSW -- DSW2 [style=dotted, color="#7f7f7f"];
+
+  { rank=same;
+    DSW1 [label="DSW-01  Primary distribution\nSTP root (24576) | HSRP active (110)\nmgmt 192.168.99.11", fillcolor="#dae3f3"];
+    DSW2 [label="DSW-02  Secondary distribution\nSTP secondary (28672) | HSRP standby (90)\nmgmt 192.168.99.12", fillcolor="#dae3f3"]; }
+  DSW1 -- DSW2 [label="Po1 LACP\nEt0/1-0/2", penwidth=4, color="#2f5597"];
+
+  { rank=same;
+    ASW1 [label="ASW-01  Corporate\nmgmt 192.168.99.21"];
+    ASW2 [label="ASW-02  Finance\nmgmt 192.168.99.22"];
+    ASW3 [label="ASW-03  Guest\nmgmt 192.168.99.23"];
+    ASW1 -- ASW2 -- ASW3 [style=invis]; }
+
+  DSW1 -- ASW1 [label="Et0/3 - Et0/1\n10,99"]; DSW2 -- ASW1 [label="Et0/3 - Et0/2", style=dashed];
+  DSW1 -- ASW2 [label="Et1/0 - Et0/1\n20,99"]; DSW2 -- ASW2 [label="Et1/0 - Et0/2", style=dashed];
+  DSW1 -- ASW3 [label="Et1/1 - Et0/1\n30,99"]; DSW2 -- ASW3 [label="Et1/1 - Et0/2", style=dashed];
+
+  { rank=same;
+    PC1 [label="PC-CORP\nVLAN 10  192.168.10.10", shape=box, fillcolor="#e2f0d9", color="#548235"];
+    PC2 [label="PC-FIN\nVLAN 20  192.168.20.10", shape=box, fillcolor="#e2f0d9", color="#548235"];
+    PC3 [label="PC-GUEST\nVLAN 30  192.168.30.10", shape=box, fillcolor="#fbe5d6", color="#c55a11"];
+    PC1 -- PC2 -- PC3 [style=invis]; }
+  ASW1 -- PC1 [label="Et0/3"]; ASW2 -- PC2 [label="Et0/3"]; ASW3 -- PC3 [label="Et0/3"];
+
+
+  legend [shape=plaintext, fillcolor=white, style="", label="Solid: forwarding uplink (DSW-01)   Dashed: STP-blocked redundant uplink (DSW-02)\nDotted: OOB management (all switches)   Trunk native VLAN 999 | HSRP VIP .1 in VLANs 10/20/30/99"];
+  PC2 -- legend [style=invis];
+}
