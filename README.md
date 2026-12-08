@@ -1,6 +1,6 @@
 # Enterprise Network Lifecycle Refresh Using Ansible & Netmiko
 
-**Project Demonstration:** [Watch me walk through and demonstrate this project on YouTube](https://youtu.be/QU3D4UmjYbw?si=794heo44_y1gOIjc).
+**Project Demonstration:** [Watch me walk through and demonstrate this project on YouTube](https://youtu.be/QU3D4UmjYbw?si=794heo44_y1gOIjc)
 
 Staging five replacement Cisco switches in Cisco Modeling Labs (CML) the way a real lifecycle refresh is done: plan, configure everything with **Ansible**, retrieve and verify the configured interfaces with a **Netmiko** Python script, break things on purpose, and hand off a deployment readiness report. Built on lightweight **IOL-L2** switches, so the whole lab runs in about 6 GB of RAM.
 
