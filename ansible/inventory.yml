@@ -1,17 +1,22 @@
 ---
-# Enterprise Network Lifecycle Refresh - staging inventory
-# Management IPs live on Ethernet0/0, a routed port in the MGMT VRF
-# (out-of-band), so failover tests never cut Ansible or Netmiko off.
+# Inventory of all switches managed by Ansible
+# Management IPs are assigned to Ethernet0/0 in the MGMT VRF
+# Out-of-band management keeps devices reachable during failover testing
+
 all:
   children:
     switches:
       children:
+
+        # Distribution switches responsible for routing and gateway redundancy
         distribution:
           hosts:
             DSW-01:
               ansible_host: 192.168.99.11
             DSW-02:
               ansible_host: 192.168.99.12
+
+        # Access switches responsible for connecting end devices
         access:
           hosts:
             ASW-01:
