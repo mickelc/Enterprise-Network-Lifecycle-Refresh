@@ -1,21 +1,26 @@
 ---
-# =====================================================================
-# Phase 2 / Phase 6 - Configuration backups
-#   ansible-playbook playbooks/backup.yml -e backup_label=initial      # before provisioning
-#   ansible-playbook playbooks/backup.yml -e backup_label=final        # handoff
-# Files land in ../backups/<label>/<HOST>_<label>_<timestamp>.cfg
-# Run this separately from provision.yml: a backup always reports
-# 'changed', which would hide the idempotency result.
-# =====================================================================
+# Back up switch configurations before provisioning and after deployment
+#
+# Initial backup:
+# ansible-playbook playbooks/backup.yml -e backup_label=initial
+#
+# Final backup:
+# ansible-playbook playbooks/backup.yml -e backup_label=final
+
 - name: "Back up running configurations"
   hosts: switches
   gather_facts: false
+
   vars:
+    # Default backup label if none is provided
     backup_label: manual
+
+    # Backup directory and timestamp used in filenames
     backup_root: "{{ playbook_dir }}/../../backups"
     stamp: "{{ lookup('ansible.builtin.pipe', 'date +%Y%m%d-%H%M%S') }}"
 
   tasks:
+    # Create the backup directory on the automation server
     - name: "Create backup folder"
       ansible.builtin.file:
         path: "{{ backup_root }}/{{ backup_label }}"
@@ -24,6 +29,7 @@
       delegate_to: localhost
       run_once: true
 
+    # Retrieve and save the running-config from each switch
     - name: "Pull running-config"
       cisco.ios.ios_config:
         backup: true
@@ -32,6 +38,7 @@
           filename: "{{ inventory_hostname }}_{{ backup_label }}_{{ stamp }}.cfg"
       register: backup_result
 
+    # Display where each backup was saved
     - name: "Show backup location"
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }} -> {{ backup_result.backup_path }}"
