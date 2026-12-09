@@ -1,68 +1,74 @@
 ---
-# =====================================================================
-# Phase 3 - Automated provisioning
-#   ansible-playbook playbooks/provision.yml                 # full build
-#   ansible-playbook playbooks/provision.yml --check --diff  # dry run
-#   ansible-playbook playbooks/provision.yml --tags vlans,trunks
-# Rerun it unchanged to prove idempotency: every host must report changed=0.
+# Automate the configuration of all access and distribution switches
 #
-# Design notes
-# - templates/device_model.j2 turns group_vars + host_vars into the exact
-#   'config' lists each resource module expects.
-# - Resource modules (ios_vlans, ios_l2_interfaces, ...) are used wherever one
-#   exists. ios_config is used only where none exists (STP priority, HSRP,
-#   edge-port hardening), with lines written exactly as IOS XE displays them
-#   in the running-config so reruns stay idempotent.
-# - State 'merged' is used: it adds what is missing and never removes
-#   unrelated config. Drift that ADDS config (e.g. an extra VLAN on a trunk)
-#   is caught by netmiko/get_interfaces.py, not silently removed.
-# =====================================================================
+# Full deployment:
+# ansible-playbook playbooks/provision.yml
+#
+# Preview changes before deployment:
+# ansible-playbook playbooks/provision.yml --check --diff
+#
+# Run specific configuration tasks:
+# ansible-playbook playbooks/provision.yml --tags vlans,trunks
+#
+# Run the playbook again to verify idempotency (changed=0)
+
+# Play 1 - Apply standard configurations to all switches
 
 - name: "PLAY 1 | Baseline all switches"
   hosts: switches
   gather_facts: false
 
   pre_tasks:
+    # Combine group_vars and host_vars using the Jinja2 template
     - name: "Render device model from group_vars + host_vars"
       ansible.builtin.set_fact:
         model: "{{ lookup('ansible.builtin.template', playbook_dir ~ '/../templates/device_model.j2') | from_yaml }}"
       tags: [always]
 
   tasks:
+    # Apply the global settings defined in all.yml
     - name: "Global baseline (VTP transparent, rapid-PVST, log timestamps)"
       cisco.ios.ios_config:
         lines: "{{ global_baseline }}"
       tags: [baseline]
 
+    # Create and name the VLANs on each switch
+    # Merged state preserves unrelated existing configurations
     - name: "VLANs | create and name company VLANs"
       cisco.ios.ios_vlans:
         config: "{{ model.vlans }}"
         state: merged
       tags: [vlans]
 
+    # Configure interface descriptions and shut down unused ports
     - name: "Interfaces | descriptions and admin state (unused ports shut down)"
       cisco.ios.ios_interfaces:
         config: "{{ model.interfaces }}"
         state: merged
       tags: [interfaces, access, trunks, unused]
 
+    # IOL-L2 requires encapsulation to be set before trunk mode
     - name: "Trunks | set 802.1Q encapsulation first (IOL-L2 requires it before trunk mode)"
       cisco.ios.ios_config:
         parents: "interface {{ item }}"
         lines:
           - "switchport trunk encapsulation {{ trunk_encapsulation }}"
+
+      # Include trunk interfaces and EtherChannel member interfaces
       loop: >-
         {{ (trunk_ports | default([]) | map(attribute='name') | list)
            + (port_channel.members if port_channel is defined else []) }}
       when: trunk_encapsulation | length > 0
       tags: [trunks, lacp]
 
+    # Assign access VLANs, configure trunks and isolate unused ports
     - name: "Layer 2 | access ports, trunks and BLACKHOLE parking"
       cisco.ios.ios_l2_interfaces:
         config: "{{ model.l2_interfaces }}"
         state: merged
       tags: [access, trunks, unused]
 
+    # Disable dynamic trunk negotiation on manually configured trunks
     - name: "Trunks | disable DTP negotiation"
       cisco.ios.ios_config:
         parents: "interface {{ item.name }}"
@@ -73,6 +79,7 @@
         label: "{{ item.name }}"
       tags: [trunks]
 
+    # Enable PortFast and BPDU Guard on host-facing interfaces
     - name: "Access ports | PortFast + BPDU Guard"
       cisco.ios.ios_config:
         parents: "interface {{ item.name }}"
@@ -82,37 +89,44 @@
         label: "{{ item.name }} (VLAN {{ item.vlan }})"
       tags: [access]
 
+
+# Play 2 - Configure distribution layer services
+
 - name: "PLAY 2 | Distribution layer services"
   hosts: distribution
   gather_facts: false
 
   tasks:
+    # Enable routing between VLANs
     - name: "Routing | enable IP routing for inter-VLAN gateways"
       cisco.ios.ios_config:
         lines:
           - ip routing
       tags: [svi, hsrp]
 
+    # Set bridge priorities to control STP root bridge selection
+    # Use explicit priorities to match the running-config and maintain idempotency
     - name: "STP | root primary/secondary via explicit bridge priority"
-      # 'spanning-tree vlan X root primary' is a macro that IOS stores as
-      # 'priority 24576', so the explicit form is pushed to stay idempotent.
       cisco.ios.ios_config:
         lines:
           - "spanning-tree vlan {{ stp_vlans }} priority {{ stp_priority }}"
       tags: [stp]
 
+    # Bundle physical links between the distribution switches using LACP
     - name: "LACP | bundle interconnect into Port-channel{{ port_channel.id }} (mode active)"
       cisco.ios.ios_lag_interfaces:
         config: "{{ model.lag }}"
         state: merged
       tags: [lacp]
 
+    # Configure the logical Port-channel interface
     - name: "LACP | Port-channel description"
       cisco.ios.ios_interfaces:
         config: "{{ model.portchannel_interfaces }}"
         state: merged
       tags: [lacp]
 
+    # Set 802.1Q encapsulation before configuring the Port-channel as a trunk
     - name: "LACP | 802.1Q encapsulation on Port-channel"
       cisco.ios.ios_config:
         parents: "interface Port-channel{{ port_channel.id }}"
@@ -121,12 +135,14 @@
       when: trunk_encapsulation | length > 0
       tags: [lacp, trunks]
 
+    # Configure the native VLAN and allowed VLANs on the Port-channel
     - name: "LACP | Port-channel trunk settings"
       cisco.ios.ios_l2_interfaces:
         config: "{{ model.portchannel_l2 }}"
         state: merged
       tags: [lacp, trunks]
 
+    # Disable dynamic trunk negotiation on the Port-channel
     - name: "LACP | disable DTP on Port-channel"
       cisco.ios.ios_config:
         parents: "interface Port-channel{{ port_channel.id }}"
@@ -134,49 +150,62 @@
           - switchport nonegotiate
       tags: [lacp, trunks]
 
+    # Create and enable the VLAN gateway interfaces
     - name: "SVI | descriptions and admin state"
       cisco.ios.ios_interfaces:
         config: "{{ model.svi_interfaces }}"
         state: merged
       tags: [svi]
 
+    # Assign IPv4 addresses to each SVI
     - name: "SVI | IPv4 addresses"
       cisco.ios.ios_l3_interfaces:
         config: "{{ model.svi_l3 }}"
         state: merged
       tags: [svi]
 
+    # Configure HSRP to provide redundant default gateways
+    # DSW-02 uses priority 90 because IOS hides the default priority of 100
     - name: "HSRP | gateway redundancy per VLAN"
-      # DSW-02 uses priority 90, not the default 100: IOS hides default values
-      # from the running-config, which would make ios_config re-push every run.
       cisco.ios.ios_config:
         parents: "interface Vlan{{ item.vlan }}"
+
+        # Build HSRP commands using the VLAN and switch-specific variables
         lines: >-
           {{ ['standby version ' ~ hsrp_version,
               'standby ' ~ item.vlan ~ ' ip ' ~ item.network ~ '.' ~ hsrp_vip_octet,
               'standby ' ~ item.vlan ~ ' priority ' ~ hsrp_priority]
              + (['standby ' ~ item.vlan ~ ' preempt'] if hsrp_preempt else []) }}
+
+      # Apply HSRP to each VLAN gateway
       loop: "{{ svis }}"
       loop_control:
         label: "Vlan{{ item.vlan }} VIP {{ item.network }}.{{ hsrp_vip_octet }} priority {{ hsrp_priority }}"
       tags: [hsrp]
 
+    # Create the ACL that restricts guest access to internal networks
     - name: "ACL | build {{ guest_acl.name }} (Guest cannot reach internal networks)"
       cisco.ios.ios_acls:
         config: "{{ model.guest_acl }}"
         state: merged
       tags: [acl]
 
+    # Apply the ACL inbound on the guest VLAN interface
     - name: "ACL | apply {{ guest_acl.name }} {{ guest_acl.direction }} on {{ guest_acl.interface }}"
       cisco.ios.ios_acl_interfaces:
         config: "{{ model.guest_acl_interfaces }}"
         state: merged
       tags: [acl]
 
+
+# Play 3 - Save configurations on all switches
+
 - name: "PLAY 3 | Save configuration"
   hosts: switches
   gather_facts: false
+
   tasks:
+    # Save the running-config if it differs from the startup-config
     - name: "Save running-config to startup-config (only when it changed)"
       cisco.ios.ios_config:
         save_when: modified
