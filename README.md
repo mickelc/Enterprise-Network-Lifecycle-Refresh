@@ -94,7 +94,7 @@ backups/ reports/ screenshots/   evidence produced by the runs
 | Failover and break-fix scenarios | 5 |
 | Gateway redundancy (HSRP) groups | 4 |
 | Lab resource consumption | Approximately 6 GB RAM |
-| Full provisioning time | TBD |
+| Full provisioning time | < 2 minutes |
 | Validation runtime | TBD |
 | Failover recovery time | TBD |
 | Validation checks passed | TBD |
