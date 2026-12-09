@@ -6,13 +6,27 @@ This project simulates a real-world enterprise network lifecycle refresh by stag
 
 Built using lightweight **Cisco IOL-L2** switches, the entire lab runs on approximately 6 GB of RAM. The primary objective is to demonstrate how automation can reduce manual configuration errors, minimize downtime, standardize deployments, and improve operational efficiency at scale.
 
+## Technologies & Tools
+
+| Technology | Purpose |
+|---|---|
+| Cisco Modeling Labs (CML) | Enterprise network simulation |
+| Cisco IOL-L2 (IOS) | Switch configuration and network operations |
+| Ansible | Automated network provisioning and configuration management |
+| Python & Netmiko | Configuration retrieval, parsing, and validation |
+| Bash | Command-line automation and workflow execution |
+| YAML | Inventory, playbooks, and configuration variables |
+| Jinja2 | Dynamic configuration templating |
+| Git & GitHub | Version control and project documentation |
+| GitHub Actions | Continuous integration and automated testing |
+
 ## Topology
 
 ![Topology](documentation/network_topology2.png)
 
 ## Business scenario
 
-A company is replacing aging switches at a corporate site. Before the equipment ships, the network engineer configures, standardizes, validates and failure-tests all five switches so installation is fast, consistent and low-risk.
+A company is replacing aging switches at a site. Before the equipment ships, the network engineer configures, standardizes, validates and failure-tests all five switches so installation is fast, consistent and low-risk.
 
 ## What's built
 
@@ -27,6 +41,28 @@ A company is replacing aging switches at a corporate site. Before the equipment 
 | Verification | Netmiko script: retrieves running-config and status from all switches in parallel, parses every interface, checks 10 categories against the Ansible plan, writes CSV + readiness report |
 | Testing | 5 failover/break-fix scenarios with measurement method and RCA |
 | CI | GitHub Actions: yamllint, `--syntax-check`, offline tests of the Netmiko checks on sample output |
+
+## Automation Workflow
+
+```mermaid
+flowchart TD
+    A[YAML Inventory & Variables] --> B[Jinja2 Templates]
+    B --> C[Ansible Playbooks]
+    C --> D[5 Cisco Switches in CML]
+    D --> E[Idempotency Check]
+    E --> F[Python / Netmiko Validation]
+    F --> G[Failover & Break-Fix Testing]
+    G --> H[Deployment Readiness Report]
+    F -- Validation Fails --> C
+```
+
+1. **Define** the intended state in YAML, including inventory, VLANs, HSRP groups, and interface assignments.
+2. **Render** device configurations using Jinja2 templates.
+3. **Provision** all five Cisco switches using Ansible.
+4. **Verify idempotency** by re-running the playbook and confirming no unnecessary configuration changes.
+5. **Validate** live device configurations against the intended state using Python and Netmiko.
+6. **Test failover** and break-fix scenarios to verify network redundancy and resilience.
+7. **Report** deployment readiness for handoff to network engineers and field technicians.
 
 ## Repository layout
 
@@ -46,17 +82,35 @@ backups/ reports/ screenshots/   evidence produced by the runs
 - **Idempotency by design.** Resource modules where they exist. `ios_config` lines match the running-config text exactly: explicit STP priority instead of the `root primary` macro, and a non-default HSRP priority on DSW-02.
 - **Honest reporting.** A category reports PASS only if it was checked and every check passed. Unreachable switches show `UNREACHABLE` and block READY.
 
-## Results (fill in from your lab)
+## Project Results
 
-| Item | Result |
+| Metric | Scope |
 |---|---|
-| Idempotent rerun (changed=0 on 5/5) | |
-| Final Netmiko check | __/__ checks, __% |
-| DSW-01 failure convergence | __ s |
-| Access uplink failover | __ s |
-| EtherChannel member failure | __ lost pings |
-| Drift caught by Netmiko check (Tests 4-5) | yes / no |
+| Network devices provisioned | 5 Cisco switches |
+| Distribution switches | 2 |
+| Access switches | 3 |
+| VLANs implemented | 5 |
+| Configuration validation categories | 10 |
+| Failover and break-fix scenarios | 5 |
+| Gateway redundancy (HSRP) groups | 4 |
+| Lab resource consumption | Approximately 6 GB RAM |
+| Full provisioning time | TBD |
+| Validation runtime | TBD |
+| Failover recovery time | TBD |
+| Validation checks passed | TBD |
 
-## Resume bullet
+The project demonstrates a repeatable, data-driven approach to network provisioning and validation that can be adapted to larger enterprise environments without manually configuring each device.
 
-Automated an enterprise network lifecycle refresh across five Cisco switches, using Ansible for standardized VLAN, trunk, STP, LACP, HSRP and ACL configuration and a Python/Netmiko script to retrieve and verify interface configuration against the plan, with documented failover testing and deployment readiness reporting.
+## Business Impact
+
+This project demonstrates how network automation can improve enterprise infrastructure lifecycle management by:
+
+- Reducing repetitive manual device configuration.
+- Minimizing configuration inconsistencies and human error.
+- Standardizing network deployments across multiple locations.
+- Reducing potential downtime through pre-deployment failover testing.
+- Improving configuration compliance and deployment readiness.
+- Providing documented validation results for network engineers and field technicians.
+- Enabling scalable infrastructure refresh initiatives through reusable automation.
+
+While this lab consists of five Cisco switches, the underlying automation framework can be adapted to support larger enterprise deployments by expanding the inventory and configuration variables without rewriting the core automation logic.
