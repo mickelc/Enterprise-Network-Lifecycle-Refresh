@@ -1,12 +1,18 @@
 ---
-# Connection settings for every switch. Kept out of all.yml so that
-# localhost (used to write reports) keeps a local connection.
+# Connection settings shared by all five switches
+# Kept separate from all.yml so localhost retains its local connection
+
+# Connect to Cisco IOS devices using SSH
 ansible_connection: ansible.netcommon.network_cli
 ansible_network_os: cisco.ios.ios
+
+# Retrieve login credentials from environment variables
 ansible_user: "{{ lookup('ansible.builtin.env', 'NET_USER') | default('admin', true) }}"
-# Lab default only. Export NET_PASSWORD, or move this to an ansible-vault file.
 ansible_password: "{{ lookup('ansible.builtin.env', 'NET_PASSWORD') | default('Cisco123!', true) }}"
+
+# Enter privileged EXEC mode before running configuration tasks
 ansible_become: true
 ansible_become_method: ansible.netcommon.enable
-ansible_become_password: "{{ ansible_password }}"
 
+# Use the login password as the enable password
+ansible_become_password: "{{ ansible_password }}"
