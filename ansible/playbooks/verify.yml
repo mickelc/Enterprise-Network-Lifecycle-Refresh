@@ -1,19 +1,23 @@
 ---
-# =====================================================================
-# Verification (Phase 2, 3 and 6)
-#   ansible-playbook playbooks/verify.yml
-#   ansible-playbook playbooks/verify.yml --tags version
-# Produces:
-#   reports/verify/<HOST>.txt            operational show-command evidence
-#   reports/persistence/<HOST>.json      startup vs running comparison (handoff evidence)
-#   reports/software_versions.csv        Phase 2 software inventory
-# =====================================================================
+# Verify software versions, operational status and saved configurations
+#
+# Run all verification checks:
+# ansible-playbook playbooks/verify.yml
+#
+# Check software versions only:
+# ansible-playbook playbooks/verify.yml --tags version
+#
+# Results are saved in the reports directory for review
 
 - name: "Verify switches"
   hosts: switches
   gather_facts: false
+
   vars:
+    # Directory where verification reports are stored
     report_root: "{{ playbook_dir }}/../../reports"
+
+    # Commands to run on all switches, with additional checks for distribution switches
     verify_commands: >-
       {{ ['show vlan brief',
           'show interfaces trunk',
@@ -27,6 +31,7 @@
              'show ip access-lists ' ~ guest_acl.name] if device_role == 'distribution' else []) }}
 
   tasks:
+    # Create report folders on the automation server
     - name: "Prepare report folders"
       ansible.builtin.file:
         path: "{{ report_root }}/{{ item }}"
@@ -37,12 +42,16 @@
       run_once: true
       tags: [always]
 
-    # ---------------- Phase 2: software versions ----------------------
+
+    # Software version checks
+
+    # Retrieve basic device information, including the IOS version
     - name: "Gather device facts"
       cisco.ios.ios_facts:
         gather_subset: [min]
       tags: [version]
 
+    # Record the hostname, model, software version and serial number
     - name: "Record software version"
       ansible.builtin.lineinfile:
         path: "{{ report_root }}/software_versions.csv"
@@ -50,30 +59,43 @@
         mode: "0644"
         insertbefore: BOF
         line: "{{ inventory_hostname }},{{ ansible_net_model | default('n/a') }},{{ ansible_net_version }},{{ ansible_net_serialnum | default('n/a') }}"
+
+        # Update the existing entry instead of creating duplicates
         regexp: "^{{ inventory_hostname }},"
       delegate_to: localhost
+
+      # Allow only one switch at a time to write to the CSV file
       throttle: 1
       tags: [version]
 
+    # Verify that each switch is running an approved software version
     - name: "Check version against approved list"
       ansible.builtin.assert:
         that: ansible_net_version in approved_software_versions
         fail_msg: "{{ inventory_hostname }} runs {{ ansible_net_version }}, not in {{ approved_software_versions }}"
         success_msg: "{{ inventory_hostname }} runs approved version {{ ansible_net_version }}"
+
+      # Skip this check if no approved versions have been defined
       when: approved_software_versions | length > 0
       tags: [version]
 
-    # ---------------- Operational evidence ----------------------------
+
+    # Operational verification
+
+    # Run show commands and store the output for each switch
     - name: "Collect operational state"
       cisco.ios.ios_command:
         commands: "{{ verify_commands }}"
       register: show_out
       tags: [operational]
 
+    # Save the command output to a separate text file for each switch
     - name: "Write operational evidence to reports/verify/{{ inventory_hostname }}.txt"
       ansible.builtin.copy:
         dest: "{{ report_root }}/verify/{{ inventory_hostname }}.txt"
         mode: "0644"
+
+        # Loop through the commands and display their corresponding output
         content: |
           {% for cmd in verify_commands %}
           ==================== {{ inventory_hostname }}# {{ cmd }} ====================
@@ -83,7 +105,10 @@
       delegate_to: localhost
       tags: [operational]
 
-    # ---------------- Configuration persistence -----------------------
+
+    # Configuration persistence checks
+
+    # Check for differences between the saved and active configurations
     - name: "Compare startup-config with running-config"
       cisco.ios.ios_command:
         commands:
@@ -91,10 +116,13 @@
       register: diff_out
       tags: [persistence]
 
+    # Save the comparison result as JSON for the compliance report
     - name: "Record persistence result for the compliance report"
       ansible.builtin.copy:
         dest: "{{ report_root }}/persistence/{{ inventory_hostname }}.json"
         mode: "0644"
+
+        # Include the device name, comparison result, timestamp and details
         content: "{{ {'device': inventory_hostname,
                       'persisted': ('No changes were found' in diff_out.stdout[0]),
                       'checked_at': lookup('ansible.builtin.pipe', 'date -Iseconds'),
@@ -102,6 +130,7 @@
       delegate_to: localhost
       tags: [persistence]
 
+    # Display whether the running-config matches the startup-config
     - name: "Persistence status"
       ansible.builtin.debug:
         msg: >-
