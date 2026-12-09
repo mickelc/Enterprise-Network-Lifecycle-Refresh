@@ -2,7 +2,11 @@
 
 **Project Demonstration:** [Watch me walk through and demonstrate this project on YouTube](https://youtu.be/QU3D4UmjYbw?si=794heo44_y1gOIjc)
 
-Staging five replacement Cisco switches in Cisco Modeling Labs (CML) the way a real lifecycle refresh is done: plan, configure everything with **Ansible**, retrieve and verify the configured interfaces with a **Netmiko** Python script, break things on purpose, and hand off a deployment readiness report. Built on lightweight **IOL-L2** switches, so the whole lab runs in about 6 GB of RAM.
+This project simulates a real-world enterprise network lifecycle refresh by staging five replacement Cisco switches in Cisco Modeling Labs (CML). Using **Ansible, Python (Netmiko), and Bash**, the project demonstrates how network automation can streamline device provisioning, configuration validation, failover testing, and troubleshooting. The workflow concludes with a deployment readiness report to ensure the infrastructure is prepared for production installation.
+
+Built using lightweight **Cisco IOL-L2** switches, the entire lab runs on approximately 6 GB of RAM. The primary objective is to demonstrate how automation can reduce manual configuration errors, minimize downtime, standardize deployments, and improve operational efficiency at scale.
+
+## Topology
 
 ![Topology](documentation/network_topology2.png)
 
@@ -34,57 +38,6 @@ documentation/    topology, IP plan, standards + checklist, failover tests, RCA,
 tests/            data-model test, sample switch output generator
 backups/ reports/ screenshots/   evidence produced by the runs
 ```
-
-## Quick start
-
-1. Import `cml/lifecycle_refresh_lab.yaml` into CML (2.7+, IOL-L2 image) and start the lab.
-2. On the AUTOMATION node: clone this repo, run `make setup`, then `export NET_PASSWORD='Cisco123!'`.
-3. Run the phases:
-
-```bash
-make ping              # Phase 2: Ansible reaches all switches
-make backup-initial    # Phase 2: day-0 backups
-make check             # Phase 3: dry run with diff
-make provision         # Phase 3: build
-make idempotency       # Phase 3: rerun must show changed=0
-make interfaces        # Phase 4: Netmiko retrieves + verifies interfaces, readiness report
-make backup-final      # Phase 6: export configs
-```
-
-Full walkthrough: **[documentation/build_guide.md](documentation/build_guide.md)**
-
-## Netmiko output
-
-`make demo` runs the script against generated sample output, so this is **illustrative, not lab results**:
-
-```
-DEVICE   INTERFACE       ROLE       DESCRIPTION               MODE    VLAN(S)          STATUS       COMPLIANCE
-------------------------------------------------------------------------------------------------------------
-DSW-01   Ethernet0/3     trunk      DOWNLINK-ASW-01-Et0/1     trunk   10,99 n999       connected    PASS
-DSW-01   Ethernet0/1     po-member  PO1-MEMBER                trunk   10,20,30,99 n999 connected    PASS
-ASW-01   Ethernet0/3     access     PC-CORP                   access  10               connected    PASS
-ASW-01   Ethernet1/0     unused     UNUSED-VLAN999-SHUTDOWN   access  999              down(admin)  PASS
-...
-Devices audited                5/5
-VLAN checks                    25/25
-All checks                     89/89
-Compliance                     100%
-Deployment status: READY FOR SHIPMENT
-```
-
-`make demo-drift` injects the five Phase 5 faults:
-
-```
-Findings:
-  - [VLAN] DSW-02 VLAN 30: name=GUESTS expected GUEST
-  - [LACP] DSW-02 Ethernet0/2: channel-group=None None expected 1 active; bundle flag (D) not P
-  - [PERSIST] DSW-02 startup-config: running-config not saved
-  - [ACCESS] ASW-01 Ethernet0/3: vlan=20 expected 10
-  - [TRUNK] ASW-02 Ethernet0/1: allowed=99 expected 20,99
-  - [UNUSED] ASW-03 Ethernet1/2: NOT shut down
-```
-
-Replace these with screenshots from your lab once it passes.
 
 ## Design decisions
 
