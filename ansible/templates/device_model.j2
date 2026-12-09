@@ -1,37 +1,53 @@
-{#- =====================================================================
-    Device model: renders every resource-module 'config' list for ONE
-    switch from group_vars + host_vars. provision.yml loads it with
-      lookup('template', ...) | from_yaml
-    so each module receives real lists/dicts, not strings.
-    ===================================================================== -#}
+{# Build the device configuration using variables from group_vars and host_vars.
+   provision.yml converts the rendered YAML into lists and dictionaries. #}
+
+{# Determine the switch role, EtherChannel members and distribution peer #}
 {%- set is_dist = (device_role | default('access')) == 'distribution' -%}
 {%- set pc_members = port_channel.members if (is_dist and port_channel is defined) else [] -%}
 {%- set peer = 'DSW-02' if inventory_hostname == 'DSW-01' else 'DSW-01' -%}
+
+{# Build the VLAN list using the company-wide VLAN plan #}
 vlans:
 {%- for v in vlans %}
   - vlan_id: {{ v.vlan_id }}
     name: {{ v.name }}
 {%- endfor %}
 
+{# Configure interface descriptions and administrative status #}
 interfaces:
+
+{# Enable access ports #}
 {%- for p in access_ports | default([]) %}
   - { name: {{ p.name }}, description: "{{ p.description }}", enabled: true }
 {%- endfor %}
+
+{# Enable trunk ports #}
 {%- for p in trunk_ports | default([]) %}
   - { name: {{ p.name }}, description: "{{ p.description }}", enabled: true }
 {%- endfor %}
+
+{# Enable and label EtherChannel member interfaces #}
 {%- for m in pc_members %}
   - { name: {{ m }}, description: "PO{{ port_channel.id }}-MEMBER-TO-{{ peer }}", enabled: true }
 {%- endfor %}
+
+{# Shut down unused interfaces #}
 {%- for u in unused_ports | default([]) %}
   - { name: {{ u }}, description: "UNUSED-VLAN{{ blackhole_vlan }}-SHUTDOWN", enabled: false }
 {%- endfor %}
 
+{# Build Layer 2 interface configurations #}
 l2_interfaces:
+
+{# Assign each access port to its designated VLAN #}
 {%- for p in access_ports | default([]) %}
   - { name: {{ p.name }}, mode: access, access: { vlan: {{ p.vlan }} } }
 {%- endfor %}
+
+{# Configure trunk ports and EtherChannel members #}
 {%- for p in (trunk_ports | default([])) + pc_members %}
+
+{# Retrieve the interface name and allowed VLANs based on the port type #}
 {%- set allowed = p.allowed_vlans if p is mapping else port_channel.allowed_vlans %}
 {%- set ifname = p.name if p is mapping else p %}
   - name: {{ ifname }}
@@ -43,11 +59,17 @@ l2_interfaces:
       encapsulation: {{ trunk_encapsulation }}
 {%- endif %}
 {%- endfor %}
+
+{# Assign unused ports to the blackhole VLAN #}
 {%- for u in unused_ports | default([]) %}
   - { name: {{ u }}, mode: access, access: { vlan: {{ blackhole_vlan }} } }
 {%- endfor %}
+
+
+{# The remaining configurations only apply to distribution switches #}
 {%- if is_dist %}
 
+{# Bundle physical interfaces using LACP active mode #}
 lag:
   - name: Port-channel{{ port_channel.id }}
     members:
@@ -55,9 +77,11 @@ lag:
       - { member: {{ m }}, mode: active }
 {%- endfor %}
 
+{# Set the description and enable the Port-channel interface #}
 portchannel_interfaces:
   - { name: Port-channel{{ port_channel.id }}, description: "{{ port_channel.description }}", enabled: true }
 
+{# Configure the Port-channel as a trunk #}
 portchannel_l2:
   - name: Port-channel{{ port_channel.id }}
     mode: trunk
@@ -68,11 +92,13 @@ portchannel_l2:
       encapsulation: {{ trunk_encapsulation }}
 {%- endif %}
 
+{# Create and enable the VLAN gateway interfaces #}
 svi_interfaces:
 {%- for s in svis %}
   - { name: Vlan{{ s.vlan }}, description: "{{ s.description }}", enabled: true }
 {%- endfor %}
 
+{# Build SVI addresses using each switch's assigned host octet #}
 svi_l3:
 {%- for s in svis %}
   - name: Vlan{{ s.vlan }}
@@ -80,21 +106,28 @@ svi_l3:
       - address: {{ s.network }}.{{ svi_host_octet }}/{{ s.prefix }}
 {%- endfor %}
 
+{# Build the extended ACL used to restrict guest traffic #}
 guest_acl:
   - afi: ipv4
     acls:
       - name: {{ guest_acl.name }}
         acl_type: extended
         aces:
+
+{# Loop through each ACL entry defined in distribution.yml #}
 {%- for a in guest_acl.aces %}
           - sequence: {{ a.sequence }}
             grant: {{ a.grant }}
             protocol: ip
+
+{# Match any source or a specific network using a wildcard mask #}
 {%- if a.source == 'any' %}
             source: { any: true }
 {%- else %}
             source: { address: {{ a.source }}, wildcard_bits: {{ a.source_wc }} }
 {%- endif %}
+
+{# Match any destination or a specific network using a wildcard mask #}
 {%- if a.destination == 'any' %}
             destination: { any: true }
 {%- else %}
@@ -102,6 +135,7 @@ guest_acl:
 {%- endif %}
 {%- endfor %}
 
+{# Apply the guest ACL to the appropriate VLAN interface #}
 guest_acl_interfaces:
   - name: {{ guest_acl.interface }}
     access_groups:
