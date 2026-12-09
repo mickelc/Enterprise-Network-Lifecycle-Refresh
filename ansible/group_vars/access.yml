@@ -1,12 +1,10 @@
 ---
-# =====================================================================
-# Access layer standards (ASW-01 / ASW-02 / ASW-03)
-# Port maps live in host_vars/ASW-0X.yml.
-# =====================================================================
-
+# Settings shared by all three access switches
 device_role: access
 
-# Edge-port protection applied to every access (host-facing) port
+# Individual port assignments are defined in host_vars
+
+# Enable PortFast and BPDU Guard on host-facing ports
 access_port_baseline:
   - spanning-tree portfast
   - spanning-tree bpduguard enable
