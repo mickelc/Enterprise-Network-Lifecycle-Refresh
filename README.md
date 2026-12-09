@@ -45,15 +45,16 @@ A company is replacing aging switches at a site. Before the equipment ships, the
 ## Automation Workflow
 
 ```mermaid
+%%{init: {"flowchart": {"padding": 20, "nodeSpacing": 40, "rankSpacing": 40}}}%%
 flowchart TD
-    A[YAML Inventory & Variables] --> B[Jinja2 Templates]
-    B --> C[Ansible Playbooks]
-    C --> D[5 Cisco Switches in CML]
-    D --> E[Idempotency Check]
-    E --> F[Python / Netmiko Validation]
-    F --> G[Failover & Break-Fix Testing]
-    G --> H[Deployment Readiness Report]
-    F -- Validation Fails --> C
+    A["YAML Inventory<br/>&amp; Variables"] --> B["Jinja2<br/>Templates"]
+    B --> C["Ansible<br/>Playbooks"]
+    C --> D["5 Cisco Switches<br/>in CML"]
+    D --> E["Idempotency<br/>Check"]
+    E --> F["Python / Netmiko<br/>Validation"]
+    F --> G["Failover &amp;<br/>Break-Fix Testing"]
+    G --> H["Deployment<br/>Readiness Report"]
+    F -- "Validation Fails" --> C
 ```
 
 1. **Define** the intended state in YAML, including inventory, VLANs, HSRP groups, and interface assignments.
