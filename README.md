@@ -76,13 +76,6 @@ tests/            data-model test, sample switch output generator
 backups/ reports/ screenshots/   evidence produced by the runs
 ```
 
-## Design decisions
-
-- **One source of truth.** `group_vars`/`host_vars` drive Ansible, and the Netmiko script reads the same files to know what each port should be.
-- **Out-of-band management.** Ansible and Netmiko use Ethernet0/0 in VRF `MGMT`, so failover tests never cut off the tooling.
-- **Idempotency by design.** Resource modules where they exist. `ios_config` lines match the running-config text exactly: explicit STP priority instead of the `root primary` macro, and a non-default HSRP priority on DSW-02.
-- **Honest reporting.** A category reports PASS only if it was checked and every check passed. Unreachable switches show `UNREACHABLE` and block READY.
-
 ## Project Results
 
 | Metric | Scope |
