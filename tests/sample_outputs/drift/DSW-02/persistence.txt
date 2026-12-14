@@ -1,4 +1,0 @@
-!Contextual Config Diffs:
-vlan 30
- +name GUESTS
- -name GUEST
